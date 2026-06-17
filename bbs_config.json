@@ -1,7 +1,7 @@
 {
-  "telnet_port": 4444,
+  "telnet_port": 5555,
   "telnet_host": "127.0.0.1",
-  "ftp_port": 3334,
+  "ftp_port": 5556,
   "ftp_host": "127.0.0.1",
   "ftp_directory": "ftp_files",
   "database_file": "bbs.db",

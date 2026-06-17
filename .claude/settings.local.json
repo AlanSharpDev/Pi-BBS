@@ -9,7 +9,11 @@
       "Bash(python main.py)",
       "Bash(echo \"Server started with PID: $!\")",
       "Read(//tmp/**)",
-      "PowerShell(Get-Process *)"
+      "PowerShell(Get-Process *)",
+      "Bash(python3 *)",
+      "Bash(netstat -ano)",
+      "Bash(kill -9 50156)",
+      "Bash(taskkill /PID 50156 /F)"
     ]
   }
 }
