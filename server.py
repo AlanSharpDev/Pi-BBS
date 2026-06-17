@@ -2,6 +2,7 @@ import asyncio
 from encoding import Encoder
 from database import get_user
 from auth import auth_manager
+from chat import chat_manager
 
 class ClientSession:
     def __init__(self, reader, writer, client_addr):
@@ -186,7 +187,70 @@ class TelnetServer:
 
     async def chat_menu(self, session):
         await session.send_line("\r\n=== CHAT ===")
-        await session.send_line("(Feature not yet implemented)")
+        await session.send_line("Type /help for commands, /quit to exit")
+
+        await chat_manager.join_chat(session.user["id"], session.user["username"], session)
+
+        try:
+            while session.connected:
+                await session.send("> ")
+                input_line = await session.recv()
+                if not input_line:
+                    break
+
+                input_line = input_line.strip()
+                if not input_line:
+                    continue
+
+                if input_line.startswith("/"):
+                    await self.handle_chat_command(session, input_line)
+                else:
+                    await chat_manager.broadcast(
+                        input_line,
+                        user_id=session.user["id"],
+                        username=session.user["username"]
+                    )
+        finally:
+            await chat_manager.leave_chat(session.user["id"])
+
+    async def handle_chat_command(self, session, command):
+        parts = command.split(maxsplit=1)
+        cmd = parts[0].lower()
+
+        if cmd == "/quit":
+            return
+
+        elif cmd == "/users":
+            users = await chat_manager.get_active_users()
+            await session.send_line("\r\nActive users:")
+            for user in users:
+                await session.send_line(f"  - {user}")
+            await session.send_line("")
+
+        elif cmd == "/history":
+            limit = 20
+            if len(parts) > 1 and parts[1].isdigit():
+                limit = int(parts[1])
+
+            history = await chat_manager.get_message_history(limit)
+            await session.send_line("\r\nRecent messages:")
+            for msg in history:
+                if msg["system"]:
+                    await session.send_line(f"  {msg['content']}")
+                else:
+                    await session.send_line(f"  [{msg['username']}]: {msg['content']}")
+            await session.send_line("")
+
+        elif cmd == "/help":
+            await session.send_line("\r\nChat Commands:")
+            await session.send_line("  /users       - Show active users")
+            await session.send_line("  /history [n] - Show last n messages (default 20)")
+            await session.send_line("  /help        - Show this help")
+            await session.send_line("  /quit        - Exit chat")
+            await session.send_line("")
+
+        else:
+            await session.send_line("Unknown command. Type /help for available commands.")
 
     async def board_menu(self, session):
         await session.send_line("\r\n=== MESSAGE BOARD ===")
