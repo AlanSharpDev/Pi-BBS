@@ -14,7 +14,10 @@
       "Bash(netstat -ano)",
       "Bash(kill -9 50156)",
       "Bash(taskkill /PID 50156 /F)",
-      "Bash(taskkill /F /IM python.exe)"
+      "Bash(taskkill /F /IM python.exe)",
+      "Bash(kill -9 1372 34060 50156 37180)",
+      "Bash(awk '{print $2}')",
+      "Bash(xargs kill -9)"
     ]
   }
 }

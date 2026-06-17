@@ -1,3 +1,8 @@
+# Debug logging
+def debug_log(msg):
+    with open("debug.log", "a") as f:
+        f.write(msg + "\n")
+
 PETSCII_TO_ASCII = {
     # Control/Special codes
     0x00: ord('@'), 0x0d: ord('\n'),  # Return
@@ -84,20 +89,31 @@ class Encoder:
     def _from_petscii(self, data):
         """Convert PETSCII bytes from C64 to ASCII text."""
         result = []
+        byte_map = []
         for byte in data:
             # Check if byte is in our PETSCII mapping
             if byte in PETSCII_TO_ASCII:
-                result.append(chr(PETSCII_TO_ASCII[byte]))
+                ascii_code = PETSCII_TO_ASCII[byte]
+                char = chr(ascii_code)
+                result.append(char)
+                byte_map.append(f"0x{byte:02x}→'{char}'")
             # Handle unmapped PETSCII graphics chars
             elif 128 <= byte <= 255:
                 # High PETSCII (graphics) - try to approximate
                 result.append('?')
+                byte_map.append(f"0x{byte:02x}→'?'(unmapped_graphics)")
             # Standard ASCII range
             elif byte < 128:
-                result.append(chr(byte))
+                char = chr(byte)
+                result.append(char)
+                byte_map.append(f"0x{byte:02x}→'{char}'(ascii)")
             else:
                 result.append('?')
-        return ''.join(result)
+                byte_map.append(f"0x{byte:02x}→'?'(unknown)")
+
+        text = ''.join(result)
+        debug_log(f"[PETSCII_DECODE] {' '.join(byte_map)} → '{text}'")
+        return text
 
     def _to_iso8859_1(self, text):
         return text.encode("iso-8859-1", errors="replace")

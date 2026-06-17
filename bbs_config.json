@@ -1,8 +1,8 @@
 {
-  "telnet_port": 6666,
-  "telnet_host": "0.0.0.0",
-  "ftp_port": 6667,
-  "ftp_host": "0.0.0.0",
+  "telnet_port": 2323,
+  "telnet_host": "127.0.0.1",
+  "ftp_port": 2324,
+  "ftp_host": "127.0.0.1",
   "ftp_directory": "ftp_files",
   "database_file": "bbs.db",
   "max_connections": 10,

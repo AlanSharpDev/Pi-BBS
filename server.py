@@ -1,10 +1,17 @@
 import asyncio
+import sys
 from encoding import Encoder
 from database import get_user
 from auth import auth_manager
 from chat import chat_manager
 from board import board_manager
 from files import file_manager
+
+# Debug logging to file
+def debug_log(msg):
+    with open("debug.log", "a") as f:
+        f.write(msg + "\n")
+    sys.stdout.flush()
 
 class ClientSession:
     def __init__(self, reader, writer, client_addr):
@@ -34,13 +41,20 @@ class ClientSession:
             if not data:
                 self.connected = False
                 return None
+
+            # Log raw bytes received
+            raw_hex = ' '.join(f'{b:02x}' for b in data)
+            debug_log(f"[INPUT] {self.client_addr} platform={self.platform} raw_bytes={raw_hex}")
+
             text = self.encoder.decode(data)
+            debug_log(f"[DECODED] '{text}' (after {self.platform} decoding)")
+
             return text.rstrip('\r\n')
         except asyncio.TimeoutError:
             self.connected = False
             return None
         except Exception as e:
-            print(f"Error receiving from {self.client_addr}: {e}")
+            debug_log(f"Error receiving from {self.client_addr}: {e}")
             self.connected = False
             return None
 

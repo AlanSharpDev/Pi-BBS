@@ -1,0 +1,6 @@
+[I 2026-06-17 23:20:22] concurrency model: async
+[I 2026-06-17 23:20:22] masquerade (NAT) address: None
+[I 2026-06-17 23:20:22] passive ports: None
+[I 2026-06-17 23:20:22] >>> starting FTP server on 127.0.0.1:2324, pid=28784 <<<
+[INPUT] ('127.0.0.1', 65001) platform=ascii raw_bytes=ff fb 03 ff fd 03 ff fb 00 ff fd 00 ff fd 01 32 0d 32 0d
+Error receiving from ('127.0.0.1', 65001): 'charmap' codec can't encode characters in position 11-12: character maps to <undefined>
