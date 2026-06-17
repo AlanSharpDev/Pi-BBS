@@ -3,6 +3,7 @@ from encoding import Encoder
 from database import get_user
 from auth import auth_manager
 from chat import chat_manager
+from board import board_manager
 
 class ClientSession:
     def __init__(self, reader, writer, client_addr):
@@ -253,8 +254,163 @@ class TelnetServer:
             await session.send_line("Unknown command. Type /help for available commands.")
 
     async def board_menu(self, session):
-        await session.send_line("\r\n=== MESSAGE BOARD ===")
-        await session.send_line("(Feature not yet implemented)")
+        while session.connected:
+            await session.send_line("\r\n=== MESSAGE BOARD ===")
+
+            boards = await board_manager.get_boards()
+            for i, board in enumerate(boards, 1):
+                await session.send_line(f"{i}. {board['name']}")
+            await session.send_line(f"{len(boards) + 1}. Back to Main Menu")
+            await session.send("Choice: ")
+
+            choice = (await session.recv()).strip()
+            if not choice:
+                continue
+
+            if choice == str(len(boards) + 1):
+                break
+
+            if choice.isdigit():
+                idx = int(choice) - 1
+                if 0 <= idx < len(boards):
+                    await self.board_threads_menu(session, boards[idx])
+                else:
+                    await session.send_line("Invalid choice.")
+            else:
+                await session.send_line("Invalid choice.")
+
+    async def board_threads_menu(self, session, board):
+        while session.connected:
+            await session.send_line(f"\r\n=== {board['name']} ===")
+
+            threads = await board_manager.get_threads(board["id"])
+            if not threads:
+                await session.send_line("No threads yet.")
+                await session.send_line("1. Create New Thread")
+                await session.send_line("2. Back")
+                await session.send("Choice: ")
+                choice = (await session.recv()).strip()
+                if choice == "1":
+                    await self.create_thread_menu(session, board)
+                else:
+                    break
+                continue
+
+            for i, thread in enumerate(threads, 1):
+                reply_count = thread["reply_count"]
+                date = await board_manager.format_timestamp(thread["created_at"])
+                await session.send_line(
+                    f"{i}. {thread['subject'][:40]} ({reply_count} replies) by {thread['username']} on {date}"
+                )
+
+            await session.send_line(f"{len(threads) + 1}. Create New Thread")
+            await session.send_line(f"{len(threads) + 2}. Back")
+            await session.send("Choice: ")
+
+            choice = (await session.recv()).strip()
+            if not choice:
+                continue
+
+            if choice == str(len(threads) + 2):
+                break
+
+            if choice == str(len(threads) + 1):
+                await self.create_thread_menu(session, board)
+            elif choice.isdigit():
+                idx = int(choice) - 1
+                if 0 <= idx < len(threads):
+                    await self.view_thread_menu(session, threads[idx]["id"])
+                else:
+                    await session.send_line("Invalid choice.")
+            else:
+                await session.send_line("Invalid choice.")
+
+    async def view_thread_menu(self, session, message_id):
+        thread = await board_manager.get_thread(message_id)
+        if not thread:
+            await session.send_line("Thread not found.")
+            return
+
+        await session.send_line(f"\r\n=== {thread['subject']} ===")
+        date = await board_manager.format_timestamp(thread["created_at"])
+        await session.send_line(f"by {thread['username']} on {date}\r\n")
+        await session.send_line(thread["content"])
+
+        replies = await board_manager.get_replies(message_id)
+        if replies:
+            await session.send_line("\r\n--- Replies ---")
+            for reply in replies:
+                date = await board_manager.format_timestamp(reply["created_at"])
+                await session.send_line(f"\n[{reply['username']} on {date}]")
+                await session.send_line(reply["content"])
+
+        await session.send_line("\r\n1. Reply to this thread")
+        await session.send_line("2. Back")
+        await session.send("Choice: ")
+
+        choice = (await session.recv()).strip()
+        if choice == "1":
+            await self.reply_thread_menu(session, message_id)
+
+    async def create_thread_menu(self, session, board):
+        await session.send_line(f"\r\n--- Create New Thread in {board['name']} ---")
+        await session.send("Subject: ")
+        subject = (await session.recv()).strip()
+        if not subject:
+            await session.send_line("Thread creation cancelled.")
+            return
+
+        await session.send_line("Content (type . on a line by itself to finish):")
+        content_lines = []
+        while True:
+            line = await session.recv()
+            if not line:
+                break
+            line = line.rstrip()
+            if line == ".":
+                break
+            content_lines.append(line)
+
+        content = "\n".join(content_lines)
+        if not content.strip():
+            await session.send_line("Empty content. Thread creation cancelled.")
+            return
+
+        message_id = await board_manager.create_thread(
+            board["id"], session.user["id"], subject, content
+        )
+
+        if message_id:
+            await session.send_line("Thread created successfully!")
+        else:
+            await session.send_line("Error creating thread.")
+
+    async def reply_thread_menu(self, session, parent_id):
+        await session.send_line("\r\n--- Reply to Thread ---")
+        await session.send_line("Content (type . on a line by itself to finish):")
+        content_lines = []
+        while True:
+            line = await session.recv()
+            if not line:
+                break
+            line = line.rstrip()
+            if line == ".":
+                break
+            content_lines.append(line)
+
+        content = "\n".join(content_lines)
+        if not content.strip():
+            await session.send_line("Empty content. Reply cancelled.")
+            return
+
+        message_id = await board_manager.create_reply(
+            parent_id, session.user["id"], content
+        )
+
+        if message_id:
+            await session.send_line("Reply posted successfully!")
+        else:
+            await session.send_line("Error posting reply.")
 
     async def profile_menu(self, session):
         await session.send_line("\r\n=== PROFILE ===")
