@@ -30,11 +30,12 @@ class ClientSession:
 
     async def recv(self, size=1024):
         try:
-            data = await asyncio.wait_for(self.reader.read(size), timeout=600)
+            data = await asyncio.wait_for(self.reader.readline(), timeout=600)
             if not data:
                 self.connected = False
                 return None
-            return self.encoder.decode(data)
+            text = self.encoder.decode(data)
+            return text.rstrip('\r\n')
         except asyncio.TimeoutError:
             self.connected = False
             return None

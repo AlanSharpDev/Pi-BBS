@@ -1,0 +1,12 @@
+{
+  "telnet_port": 4444,
+  "telnet_host": "127.0.0.1",
+  "ftp_port": 3334,
+  "ftp_host": "127.0.0.1",
+  "ftp_directory": "ftp_files",
+  "database_file": "bbs.db",
+  "max_connections": 10,
+  "connection_timeout": 600,
+  "admin_username": "admin",
+  "admin_password": "admin"
+}

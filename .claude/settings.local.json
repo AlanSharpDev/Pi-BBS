@@ -4,7 +4,12 @@
       "Bash(git add *)",
       "Bash(git commit -m ' *)",
       "Bash(pip install *)",
-      "Bash(python *)"
+      "Bash(python *)",
+      "Bash(pkill -f \"python main.py\")",
+      "Bash(python main.py)",
+      "Bash(echo \"Server started with PID: $!\")",
+      "Read(//tmp/**)",
+      "PowerShell(Get-Process *)"
     ]
   }
 }

@@ -28,36 +28,42 @@ class FTPServerManager:
         conn.close()
         return users
 
+    def _serve_ftp(self):
+        """Run FTP server (blocking)."""
+        try:
+            authorizer = DummyAuthorizer()
+
+            conn = get_db()
+            cursor = conn.cursor()
+            cursor.execute("SELECT username FROM users")
+            users = cursor.fetchall()
+            conn.close()
+
+            for user in users:
+                username = user["username"]
+                authorizer.add_user(
+                    username,
+                    username,
+                    self.ftp_dir,
+                    perm="elradfmw"
+                )
+
+            authorizer.add_anonymous(self.ftp_dir, perm="elr")
+
+            handler = FTPHandler
+            handler.authorizer = authorizer
+            handler.permit_foreign_addresses = True
+
+            server = FTPServer((self.ftp_host, self.ftp_port), handler)
+            print(f"[FTP] FTP server listening on {self.ftp_host}:{self.ftp_port}")
+            server.serve_forever()
+        except Exception as e:
+            print(f"[FTP] Error: {e}")
+
     async def start(self):
-        """Start FTP server."""
+        """Start FTP server in background thread."""
         print(f"[FTP] Starting FTP server on {self.ftp_host}:{self.ftp_port}")
-
-        authorizer = DummyAuthorizer()
-
-        conn = get_db()
-        cursor = conn.cursor()
-        cursor.execute("SELECT username FROM users")
-        users = cursor.fetchall()
-        conn.close()
-
-        for user in users:
-            username = user["username"]
-            authorizer.add_user(
-                username,
-                username,
-                self.ftp_dir,
-                perm="elradfmw"
-            )
-
-        authorizer.add_anonymous(self.ftp_dir, perm="elr")
-
-        handler = FTPHandler
-        handler.authorizer = authorizer
-        handler.permit_foreign_addresses = True
-
-        server = FTPServer((self.ftp_host, self.ftp_port), handler)
-        print(f"[FTP] FTP server ready")
-
-        await asyncio.get_event_loop().run_in_executor(None, server.serve_forever)
+        loop = asyncio.get_event_loop()
+        await loop.run_in_executor(None, self._serve_ftp)
 
 ftp_manager = FTPServerManager()
