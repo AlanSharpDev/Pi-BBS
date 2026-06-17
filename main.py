@@ -3,6 +3,7 @@ import asyncio
 import sys
 from database import init_db, create_default_boards
 from server import TelnetServer
+from ftp_server import ftp_manager
 from config import config
 
 async def main():
@@ -11,12 +12,16 @@ async def main():
     create_default_boards()
     print("[INIT] Database initialized.")
 
-    port = config.get("telnet_port", 23)
-    host = config.get("telnet_host", "0.0.0.0")
+    telnet_port = config.get("telnet_port", 23)
+    telnet_host = config.get("telnet_host", "0.0.0.0")
 
-    server = TelnetServer(host=host, port=port)
+    telnet_server = TelnetServer(host=telnet_host, port=telnet_port)
+
     try:
-        await server.start()
+        await asyncio.gather(
+            telnet_server.start(),
+            ftp_manager.start(),
+        )
     except KeyboardInterrupt:
         print("\n[SHUTDOWN] Shutting down...")
         sys.exit(0)

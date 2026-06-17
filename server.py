@@ -4,6 +4,7 @@ from database import get_user
 from auth import auth_manager
 from chat import chat_manager
 from board import board_manager
+from files import file_manager
 
 class ClientSession:
     def __init__(self, reader, writer, client_addr):
@@ -177,7 +178,7 @@ class TelnetServer:
             elif choice == "2":
                 await self.board_menu(session)
             elif choice == "3":
-                await session.send_line("FTP feature not yet implemented.")
+                await self.files_menu(session)
             elif choice == "4":
                 await self.profile_menu(session)
             elif choice == "5":
@@ -416,6 +417,79 @@ class TelnetServer:
         await session.send_line("\r\n=== PROFILE ===")
         await session.send_line(f"Username: {session.user['username']}")
         await session.send_line(f"Platform: {session.platform}")
+
+    async def files_menu(self, session):
+        await session.send_line("\r\n=== FILES ===")
+
+        files = await file_manager.get_files()
+        if not files:
+            await session.send_line("No files available.")
+            return
+
+        await session.send_line(f"Available files: ({len(files)} total)\r\n")
+        for i, file_info in enumerate(files, 1):
+            size_str = await file_manager.format_size(file_info["size"])
+            date_str = await file_manager.format_timestamp(file_info["modified"])
+            await session.send_line(
+                f"{i}. {file_info['name']:<40} {size_str:>10}  {date_str}"
+            )
+
+        await session.send_line(f"\n{len(files) + 1}. Back")
+        await session.send("Choice: ")
+
+        choice = (await session.recv()).strip()
+        if not choice:
+            return
+
+        if choice == str(len(files) + 1):
+            return
+
+        if choice.isdigit():
+            idx = int(choice) - 1
+            if 0 <= idx < len(files):
+                await self.download_file_menu(session, files[idx])
+            else:
+                await session.send_line("Invalid choice.")
+
+    async def download_file_menu(self, session, file_info):
+        await session.send_line(f"\r\n=== {file_info['name']} ===")
+        size_str = await file_manager.format_size(file_info["size"])
+        date_str = await file_manager.format_timestamp(file_info["modified"])
+        await session.send_line(f"Size: {size_str}")
+        await session.send_line(f"Modified: {date_str}")
+        await session.send_line("\r\n1. Download via FTP (connect to FTP server)")
+        await session.send_line("2. Download as ASCII (text preview)")
+        await session.send_line("3. Back")
+        await session.send("Choice: ")
+
+        choice = (await session.recv()).strip()
+
+        if choice == "1":
+            await session.send_line("\r\nTo download this file, connect via FTP:")
+            await session.send_line(f"  FTP Server: <your_bbs_ip>")
+            await session.send_line(f"  Port: 21")
+            await session.send_line(f"  Username: {session.user['username']}")
+            await session.send_line(f"  Filename: {file_info['name']}")
+
+        elif choice == "2":
+            await self.ascii_download(session, file_info)
+
+    async def ascii_download(self, session, file_info):
+        content = await file_manager.get_file_content(file_info["name"])
+        if not content:
+            await session.send_line("Error reading file.")
+            return
+
+        await session.send_line(f"\r\n--- {file_info['name']} (ASCII preview) ---\r\n")
+
+        try:
+            text = content.decode("utf-8", errors="replace")
+            for line in text.split("\n"):
+                await session.send_line(line.rstrip())
+        except Exception as e:
+            await session.send_line(f"Error displaying file: {e}")
+
+        await session.send_line("\r\n--- End of file ---")
 
     async def start(self):
         server = await asyncio.start_server(
